@@ -1,0 +1,188 @@
+<!doctype html>
+<html lang="cs">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f7f7f4">
+  <title>Soundboard</title>
+  <meta name="description" content="Jednoduchý soundboard s krátkými zvukovými úryvky.">
+  <style>
+    :root { color-scheme: light; font-family: Inter, ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; background: #f7f7f4; color: #242424; }
+    * { box-sizing: border-box; }
+    body { margin: 0; min-height: 100vh; }
+    button { font: inherit; cursor: pointer; }
+    button:focus-visible, input:focus-visible { outline: 3px solid #242424; outline-offset: 3px; }
+    .page { max-width: 1540px; margin: 0 auto; padding: clamp(28px, 5vw, 72px) clamp(20px, 4vw, 64px) 174px; }
+    h1 { margin: 0 0 44px; font-size: clamp(2.6rem, 5.3vw, 5.4rem); letter-spacing: -.065em; line-height: 1; font-weight: 750; }
+    .tabs { display: inline-flex; border: 2px solid #242424; border-radius: 12px; overflow: hidden; max-width: 100%; margin-bottom: 48px; }
+    .tab { border: 0; border-right: 2px solid #242424; background: transparent; color: #242424; padding: 18px 34px; min-width: 180px; font-size: 1.16rem; font-weight: 650; }
+    .tab:last-child { border-right: 0; }
+    .tab[aria-selected="true"] { background: #242424; color: #f7f7f4; }
+    .tab:hover:not([aria-selected="true"]) { background: #ecece8; }
+    .grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 18px; }
+    .sound { position: relative; display: flex; align-items: center; gap: 17px; width: 100%; min-height: 155px; padding: 25px; border: 2px solid #242424; border-radius: 12px; background: transparent; color: inherit; text-align: left; overflow: hidden; }
+    .sound:hover:not(:disabled), .sound.is-playing { background: #ecece8; }
+    .sound:disabled { opacity: .46; cursor: not-allowed; }
+    .sound-icon { flex: 0 0 25px; width: 25px; height: 25px; display: inline-grid; place-items: center; }
+    .sound-icon svg { width: 25px; height: 25px; fill: currentColor; }
+    .sound-name { flex: 1; white-space: nowrap; font-size: clamp(1.05rem, 1.55vw, 1.45rem); font-weight: 700; }
+    .sound-time { border: 1.5px solid currentColor; padding: 6px 8px; border-radius: 8px; white-space: nowrap; font-size: .9rem; font-variant-numeric: tabular-nums; font-weight: 650; }
+    .sound.is-alert .sound-icon { color: #d52730; animation: alert-blink .75s steps(2, start) infinite; }
+    .sound-progress { position: absolute; bottom: 0; left: 0; height: 5px; background: #242424; width: 0%; pointer-events: none; }
+    .empty { border: 2px solid #242424; border-radius: 12px; padding: 34px; max-width: 540px; font-size: 1.2rem; }
+    .player-shell { position: fixed; inset: auto 0 0; padding: 18px clamp(20px, 4vw, 64px) 24px; background: #f7f7f4; z-index: 10; }
+    .player { max-width: 1412px; margin: 0 auto; min-height: 78px; border: 2px solid #242424; border-radius: 12px; padding: 16px 21px; display: flex; align-items: center; gap: 21px; background: #f7f7f4; }
+    .player-control { width: 42px; height: 42px; flex: 0 0 42px; display: grid; place-items: center; border: 0; background: transparent; color: #242424; padding: 0; }
+    .player-control:disabled { opacity: .35; cursor: not-allowed; }
+    .player-control svg { width: 27px; height: 27px; fill: currentColor; }
+    .player-control.is-alert { color: #d52730; animation: alert-blink .75s steps(2, start) infinite; }
+    @keyframes alert-blink { 50% { opacity: .14; } }
+    @media (prefers-reduced-motion: reduce) { .sound.is-alert .sound-icon, .player-control.is-alert { animation: none; } }
+    .player-name { min-width: 118px; font-size: 1rem; font-weight: 700; white-space: nowrap; }
+    .seek { appearance: none; flex: 1; min-width: 40px; height: 8px; border-radius: 99px; background: linear-gradient(to right, #242424 0 var(--progress, 0%), #c9c9c4 var(--progress, 0%) 100%); cursor: pointer; }
+    .seek::-webkit-slider-thumb { appearance: none; width: 18px; height: 18px; border: 2px solid #242424; border-radius: 50%; background: #f7f7f4; }
+    .seek::-moz-range-thumb { width: 14px; height: 14px; border: 2px solid #242424; border-radius: 50%; background: #f7f7f4; }
+    .time-readout { min-width: 105px; text-align: right; white-space: nowrap; font-size: .98rem; font-variant-numeric: tabular-nums; font-weight: 650; }
+    @media (max-width: 1100px) { .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+    @media (max-width: 650px) {
+      .page { padding-bottom: 153px; }
+      h1 { margin-bottom: 30px; }
+      .tabs { width: 100%; margin-bottom: 28px; }
+      .tab { flex: 1; min-width: 0; padding: 13px 6px; font-size: .93rem; }
+      .grid { gap: 12px; }
+      .sound { min-height: 126px; padding: 15px; flex-wrap: wrap; gap: 9px; }
+      .sound-name { font-size: 1.08rem; }
+      .sound-time { margin-left: 32px; font-size: .78rem; }
+      .player-shell { padding-bottom: 14px; }
+      .player { gap: 10px; padding: 10px 12px; min-height: 74px; flex-wrap: wrap; }
+      .player-name { flex: 1; min-width: 0; }
+      .seek { order: 4; flex-basis: 100%; }
+      .time-readout { min-width: 92px; font-size: .83rem; }
+    }
+  </style>
+</head>
+<body>
+  <main class="page">
+    <h1>Soundboard</h1>
+    <div class="tabs" role="tablist" aria-label="Kategorie">
+      <button class="tab" type="button" role="tab" id="tab-drama" aria-controls="sounds" aria-selected="true" data-category="drama">Dramaťák</button>
+      <button class="tab" type="button" role="tab" id="tab-first" aria-controls="sounds" aria-selected="false" data-category="first">1. stupeň</button>
+      <button class="tab" type="button" role="tab" id="tab-second" aria-controls="sounds" aria-selected="false" data-category="second">2. stupeň</button>
+    </div>
+    <section id="sounds" role="tabpanel" aria-labelledby="tab-drama">
+      <div class="grid" id="sound-grid"></div>
+    </section>
+  </main>
+  <div class="player-shell">
+    <div class="player" aria-label="Přehrávač">
+      <button class="player-control" id="player-toggle" type="button" aria-label="Přehrát" disabled></button>
+      <span class="player-name" id="player-name">Vyber zvuk</span>
+      <input class="seek" id="seek" type="range" min="0" max="1000" value="0" aria-label="Pozice přehrávání" disabled>
+      <span class="time-readout" id="time-readout">0:00 / 0:00</span>
+    </div>
+  </div>
+  <audio id="audio" preload="none"></audio>
+  <script>
+    const sounds = [
+      { id: 1, start: '00:00:04', end: '00:00:20', duration: 16, src: 'audio/clip-01.m4a' },
+      { id: 2, start: '00:02:32', end: '00:02:45', duration: 13, src: 'audio/clip-02.m4a' },
+      { id: 3, start: '00:00:03', end: '00:00:33', duration: 30, src: 'audio/clip-03.m4a' },
+      { id: 4, start: '00:13:39', end: '00:13:43', duration: 4, src: 'audio/clip-04.m4a' },
+      { id: 5, start: '00:50:39', end: '00:50:55', duration: 16, src: 'audio/clip-05-v2.m4a' },
+      { id: 6, start: '00:50:39', end: '00:50:55', duration: 16, src: 'audio/clip-05-v2.m4a' },
+      { id: 7, start: '00:13:39', end: '00:13:43', duration: 4, src: 'audio/clip-04.m4a' },
+      { id: 8, start: '01:21:13', end: '01:21:44', duration: 31, src: 'audio/clip-08.m4a', song: true }
+    ];
+    const playIcon = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 2.8c0-.8.9-1.3 1.6-.9l15.3 9.2c.7.4.7 1.4 0 1.8L6.6 22.1c-.7.4-1.6-.1-1.6-.9V2.8z"/></svg>';
+    const pauseIcon = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h5v18H5zm9 0h5v18h-5z"/></svg>';
+    const audio = document.getElementById('audio');
+    const grid = document.getElementById('sound-grid');
+    const panel = document.getElementById('sounds');
+    const toggle = document.getElementById('player-toggle');
+    const playerName = document.getElementById('player-name');
+    const seek = document.getElementById('seek');
+    const readout = document.getElementById('time-readout');
+    let active = null;
+
+    const clock = seconds => {
+      const value = Math.max(0, Math.floor(seconds || 0));
+      return `${Math.floor(value / 60)}:${String(value % 60).padStart(2, '0')}`;
+    };
+    function render() {
+      if (!grid.dataset.ready) {
+        grid.innerHTML = sounds.map(sound => `<button class="sound" type="button" data-id="${sound.id}" ${sound.pending ? 'disabled' : ''} aria-label="${sound.pending ? `Zvuk ${sound.id}, čeká na dodání` : `Zvuk ${sound.id}, ${sound.start} až ${sound.end}`}">
+          <span class="sound-icon">${playIcon}</span>
+          <span class="sound-name">Zvuk ${String(sound.id).padStart(2, '0')}</span>
+          <span class="sound-time">${sound.pending ? 'Čeká na zvuk' : `${sound.start}–${sound.end}`}</span>
+          <span class="sound-progress"></span>
+        </button>`).join('');
+        grid.dataset.ready = 'true';
+      }
+      grid.querySelectorAll('.sound').forEach(button => {
+        const sound = sounds[Number(button.dataset.id) - 1];
+        const selected = active?.id === sound.id;
+        const playing = selected && !audio.paused;
+        const alert = selected && sound.song && !audio.paused;
+        button.classList.toggle('is-playing', playing);
+        button.classList.toggle('is-alert', alert);
+        button.setAttribute('aria-pressed', String(Boolean(playing)));
+        button.querySelector('.sound-icon').innerHTML = playing ? pauseIcon : playIcon;
+        button.querySelector('.sound-progress').style.width = `${selected ? Math.min(100, audio.currentTime / sound.duration * 100) : 0}%`;
+      });
+      toggle.innerHTML = !audio.paused ? pauseIcon : playIcon;
+      toggle.disabled = !active;
+      toggle.classList.toggle('is-alert', Boolean(active?.song && !audio.paused));
+      toggle.setAttribute('aria-label', audio.paused ? 'Přehrát' : 'Pozastavit');
+      playerName.textContent = active ? `Zvuk ${String(active.id).padStart(2, '0')}` : 'Vyber zvuk';
+      const duration = active ? (Number.isFinite(audio.duration) ? audio.duration : active.duration) : 0;
+      const progress = duration ? Math.min(1000, audio.currentTime / duration * 1000) : 0;
+      seek.value = String(progress);
+      seek.disabled = !active;
+      seek.style.setProperty('--progress', `${progress / 10}%`);
+      readout.textContent = `${clock(audio.currentTime)} / ${clock(duration)}`;
+    }
+    function selectSound(sound) {
+      if (active?.id === sound.id) {
+        if (audio.ended) audio.currentTime = 0;
+        audio.paused ? audio.play().catch(() => {}) : audio.pause();
+        return;
+      }
+      audio.pause();
+      active = sound;
+      audio.src = sound.src;
+      audio.currentTime = 0;
+      audio.play().catch(() => {});
+      render();
+    }
+    grid.addEventListener('click', event => {
+      const button = event.target.closest('button[data-id]');
+      if (!button) return;
+      const sound = sounds.find(item => item.id === Number(button.dataset.id));
+      if (sound && !sound.pending) selectSound(sound);
+    });
+    document.querySelectorAll('.tab').forEach(tab => tab.addEventListener('click', () => {
+      document.querySelectorAll('.tab').forEach(other => other.setAttribute('aria-selected', String(other === tab)));
+      panel.setAttribute('aria-labelledby', tab.id);
+      if (tab.dataset.category === 'drama') {
+        panel.innerHTML = '<div class="grid" id="sound-grid"></div>';
+        panel.querySelector('.grid').replaceWith(grid);
+        render();
+      } else {
+        panel.innerHTML = '<div class="empty">Tady zatím nejsou žádné zvuky.</div>';
+      }
+    }));
+    toggle.addEventListener('click', () => {
+      if (!active) return;
+      if (audio.ended) audio.currentTime = 0;
+      audio.paused ? audio.play().catch(() => {}) : audio.pause();
+    });
+    seek.addEventListener('input', () => {
+      if (!active) return;
+      audio.currentTime = Number(seek.value) / 1000 * (Number.isFinite(audio.duration) ? audio.duration : active.duration);
+      render();
+    });
+    ['play', 'pause', 'timeupdate', 'loadedmetadata', 'ended', 'error'].forEach(event => audio.addEventListener(event, render));
+    render();
+  </script>
+</body>
+</html>
